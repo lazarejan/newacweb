@@ -221,7 +221,7 @@ urls = {
 
 if __name__ == "__main__":
     # The report URL from your HAR (change dates / station params as needed)
-    session = login("ggu", "qweasz")
+    session = login(os.environ.get("USER"), os.environ.get("PASS"))
     akhmeta_table = []
     debeda_table = []
     kasleti_2_table = []

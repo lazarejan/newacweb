@@ -2,7 +2,7 @@ name: Update report
 
 on:
   schedule:
-    - cron: "*/25 * * * *"   # every 15 minutes (UTC)
+    - cron: "1 * * * *"      # every hour at minute 1 (UTC)
   workflow_dispatch:          # manual "Run workflow" button
 
 permissions:
