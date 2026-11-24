@@ -160,9 +160,7 @@ def html_table(html: str, id: str) -> str:
         raise ValueError("Main table not found in HTML")
     return str(main_table)
 
-if __name__ == "__main__":
-    # The report URL from your HAR (change dates / station params as needed)
-    urls = {
+urls = {
         "akhmeta": {
             "url": (
                 
@@ -221,6 +219,8 @@ if __name__ == "__main__":
         }
     }
 
+if __name__ == "__main__":
+    # The report URL from your HAR (change dates / station params as needed)
     session = login("ggu", "qweasz")
     akhmeta_table = []
     debeda_table = []
