@@ -6,7 +6,7 @@ app = Flask(__name__)
 
 @app.route("/")
 def index():
-    session = login(os.environ["ACWEB_USER"], os.environ["ACWEB_PASS"])
+    session = login("ggu", "qweasz")
     tables = {}
     for name, cfg in urls.items():
         r = session.get(cfg["url"], timeout=30)
