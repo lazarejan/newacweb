@@ -1,3 +1,77 @@
+# from with AI
+from html import escape
+
+def to_num(s):
+    s = s.strip().replace(",", "")
+    try:
+        return float(s)
+    except ValueError:
+        return s or None
+
+def table_html(rows, headers=None, decimals=4):
+    def cell(v):
+        if v is None:
+            return "<td></td>"
+        if isinstance(v, float):
+            return f'<td class="num">{v:,.{decimals}f}</td>'
+        return f"<td>{escape(str(v))}</td>"
+
+    out = ['<table class="data-table">']
+    if headers:
+        out.append("<thead><tr>" + "".join(f"<th>{escape(h)}</th>" for h in headers) + "</tr></thead>")
+    out.append("<tbody>")
+    out += ["<tr>" + "".join(cell(v) for v in r) + "</tr>" for r in rows]
+    out.append("</tbody></table>")
+    return "\n".join(out)
+
+def build_page(tables: dict, headers=None, title="Balances"):
+    """tables = {"akhmeta": rows, "debeda": rows, ...} (rows already converted with to_num)"""
+    buttons = "\n".join(
+        f'<button class="tab" data-tab="{k}">{escape(k.replace("_", " ").title())}</button>'
+        for k in tables
+    )
+    panels = "\n".join(
+        f'<section class="panel" id="{k}">{table_html(rows, headers)}</section>'
+        for k, rows in tables.items()
+    )
+    first = next(iter(tables))
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(title)}</title>
+<style>
+  body {{ font-family: sans-serif; margin: 20px; }}
+  .tabs {{ display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 2px solid #ccc; }}
+  .tab {{ padding: 8px 16px; border: 1px solid #ccc; border-bottom: none; background: #f3f3f3;
+         cursor: pointer; border-radius: 6px 6px 0 0; font-size: 14px; }}
+  .tab.active {{ background: #fff; font-weight: bold; border-color: #888; }}
+  .panel {{ display: none; padding-top: 12px; overflow-x: auto; }}
+  .panel.active {{ display: block; }}
+  .data-table {{ border-collapse: collapse; }}
+  .data-table th, .data-table td {{ border: 1px solid #ccc; padding: 4px 10px; }}
+  .data-table td.num {{ text-align: right; }}
+  .data-table tbody tr:last-child {{ font-weight: bold; background: #f3f3f3; }}
+</style></head>
+<body>
+<div class="tabs">
+{buttons}
+</div>
+{panels}
+<script>
+  const tabs = document.querySelectorAll('.tab');
+  const panels = document.querySelectorAll('.panel');
+  function show(id) {{
+    if (!document.getElementById(id)) id = '{first}';
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+    panels.forEach(p => p.classList.toggle('active', p.id === id));
+  }}
+  tabs.forEach(t => t.addEventListener('click', () => {{ location.hash = t.dataset.tab; }}));
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+</script>
+</body></html>"""
+# to with AI
+
 """
 Login + scrape helper for https://acweb.gse.com.ge/acweb/ (ASP.NET WebForms).
 
@@ -78,6 +152,13 @@ def parse_table(html: str, id: str) -> list[list[str]]:
         list_table.append(row)
     return list_table
 
+def html_table(html: str, id: str) -> str:
+    """Return the HTML of the main table from the report page."""
+    soup = BeautifulSoup(html, "html.parser")
+    main_table = soup.find("table", id = id)
+    if not main_table:
+        raise ValueError("Main table not found in HTML")
+    return str(main_table)
 
 if __name__ == "__main__":
     # The report URL from your HAR (change dates / station params as needed)
@@ -164,8 +245,28 @@ if __name__ == "__main__":
             mestiachala_2_table = table
         elif hesi == "wind_farm":
             wind_farm_table = table
+    
+    
 
     print ("list_table:", debeda_table)
+# from with AI
+    tables = {}
+    for hesi, cfg in urls.items():
+        r = session.get(cfg["url"], timeout=60)
+        r.raise_for_status()
+        raw = parse_table(r.text, cfg["id"])
+        tables[hesi] = [[to_num(c) for c in row] for row in raw]
+
+    # # your modifications, per station, e.g.:
+    # for name, rows in tables.items():
+    #     for row in rows[:-1]:
+    #         if isinstance(row[2], float):
+    #             row[2] *= 1.05
+    #     rows[-1][2] = sum(r[2] for r in rows[:-1] if isinstance(r[2], float))
+
+    with open("index.html", "w", encoding="utf-8") as f:
+        f.write(build_page(tables))
+# to with AI
 
 
 # cbotimeperiod values
