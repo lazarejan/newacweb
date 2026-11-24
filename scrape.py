@@ -1,5 +1,6 @@
 # from with AI
 from html import escape
+from flask.cli import load_dotenv
 
 def to_num(s):
     s = s.strip().replace(",", "")
@@ -221,6 +222,7 @@ urls = {
 
 if __name__ == "__main__":
     # The report URL from your HAR (change dates / station params as needed)
+    load_dotenv()
     session = login(os.environ.get("USER"), os.environ.get("PASS"))
     akhmeta_table = []
     debeda_table = []
