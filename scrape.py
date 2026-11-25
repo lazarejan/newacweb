@@ -138,10 +138,64 @@ def login(username: str, password: str, return_url: str | None = None) -> reques
     # 3) Verify. Failed login = login form comes back (200) with an error and no auth cookie
     return s
 
+def form_fields(html: str) -> dict:
+    """Collect the CURRENT value of every submittable form field: hidden
+    inputs, text inputs, selected <option> in each <select>, and checked
+    checkboxes. Buttons (image/submit) are skipped -- they're only sent
+    if you explicitly 'click' them, same as in a real browser."""
+    soup = BeautifulSoup(html, "html.parser")
+    form = soup.find("form")
+    data = {}
+
+    for inp in form.find_all("input"):
+        name = inp.get("name")
+        if not name:
+            continue
+        itype = (inp.get("type") or "text").lower()
+        if itype in ("submit", "image", "button", "reset"):
+            continue
+        if itype == "checkbox":
+            if inp.has_attr("checked"):
+                data[name] = inp.get("value", "on")
+            continue
+        data[name] = inp.get("value", "")
+
+    for sel in form.find_all("select"):
+        name = sel.get("name")
+        if not name:
+            continue
+        opt = sel.find("option", selected=True) or sel.find("option")
+        if opt:
+            data[name] = opt.get("value", opt.get_text(strip=True))
+
+    return data
+
+
+def fetch_report(session: requests.Session, cfg: dict) -> requests.Response:
+    """GET the report page, then POST the full form state (with your
+    date params overridden) while 'clicking' the Run button, so the
+    server actually executes the query instead of just redisplaying
+    the form."""
+    r = session.get(cfg["url"], timeout=30)
+    r.raise_for_status()
+
+    params = cfg.get("params")
+    if params:
+        data = form_fields(r.text)
+        data.update(params)
+        data["btRun.x"] = "10"      # simulate clicking the "Run" image button
+        data["btRun.y"] = "10"
+        r = session.post(r.url, data=data, timeout=30)
+        r.raise_for_status()
+
+    return r
+
 def parse_table(html: str, id: str) -> list[list[str]]:
     """Parse the main table from the report page."""
     soup = BeautifulSoup(html, "html.parser")
+
     main_table = soup.find("table", id = id)
+
     if not main_table:
         raise ValueError("Main table not found in HTML")
 
@@ -150,8 +204,21 @@ def parse_table(html: str, id: str) -> list[list[str]]:
         if i == 0:
             continue  # skip header row
         row = [x.get_text(strip=True) for x in tr.find_all("td")]
+        if row[2] == '': # es imushavebs mxolod grup 1is 4 reportebze
+            last_total_row = [x.get_text(strip=True) for x in main_table.find_all("tr", recursive=False)[-1].find_all("td")]
+            list_table.append(last_total_row)
+            break
         list_table.append(row)
+    
     return list_table
+
+def take_last_period(table: list[list[str]]) -> list[str]:
+    """in last hours, minutes (hour, 30 minute) generated in megawatts"""
+    return table[-2][2] if table else []
+
+def take_long_period_sum(table: list[list[str]]) -> float:
+    """total generated in long period (day, month, period) in gigawatts"""
+    return table[-1][2] / 1000 if table else 0.0
 
 def html_table(html: str, id: str) -> str:
     """Return the HTML of the main table from the report page."""
@@ -168,10 +235,13 @@ urls = {
                 f"{BASE}/Reports/GR1/GRBalances.aspx"
                 "?s=550&o=68&g=4"
             ),
-            "id": "gvBalance"
-            # "params": {
-            #     "DatePeriodControl$dtStartCtrl": "11/12/2026"
-            # }
+            "id": "gvBalance",
+            "params": {
+                "DatePeriodControl$dtStartCtrl": "11/25/2026",
+                "cboAverage": "60", # ramdenxanshi ertxel unda daabrunos reportshi, 60 = 1 hour, 30 = 30 min, 15 = 15 min
+                "DatePeriodControl$dtEndCtrl": "11/25/2026",
+                "DatePeriodControl$cboTimeType": "0"
+            }
         },
         "debeda": {
             # https://acweb.gse.com.ge/acweb/Reports/GR1/GRBalances.aspx?s=550&o=71&g=4
@@ -180,10 +250,12 @@ urls = {
                 "?s=550&o=71&g=4"
             ),
             "id": "gvBalance"
-            # "params": {
-            #     "DatePeriodControl$dtStartCtrl": "11/12/2026",
-            #     "cboTimePeriod": "30"
-            # }
+            ,"params": {
+                "DatePeriodControl$dtStartCtrl": "11/15/2026",
+                "cboAverage": "60", # ramdenxanshi ertxel unda daabrunos reportshi, 60 = 1 hour, 30 = 30 min, 15 = 15 min
+                "DatePeriodControl$dtEndCtrl": "11/25/2026",
+                "DatePeriodControl$cboTimeType": "1"
+            }
         },
         "kasleti_2": {
             # https://acweb.gse.com.ge/acweb/Reports/GR1/GRBalances.aspx?s=550&o=84&g=4
@@ -192,10 +264,12 @@ urls = {
                 "?s=550&o=84&g=4"
             ),
             "id": "gvBalance"
-            # "params": {
-            #     "DatePeriodControl$dtStartCtrl": "11/12/2026",
-            #     "cboTimePeriod": "30"
-            # }
+            ,"params": {
+                "DatePeriodControl$dtStartCtrl": "11/13/2026",
+                "cboAverage": "60", # ramdenxanshi ertxel unda daabrunos reportshi, 60 = 1 hour, 30 = 30 min, 15 = 15 min
+                "DatePeriodControl$dtEndCtrl": "11/25/2026",
+                "DatePeriodControl$cboTimeType": "1"
+            }
         },
         "mestiachala_1":{
             "url": (
@@ -203,6 +277,12 @@ urls = {
                 "?s=550&o=93&g=4"
             ),
             "id": "gvBalance"
+            ,"params": {
+                "DatePeriodControl$dtStartCtrl": "11/13/2026",
+                "cboAverage": "60", # ramdenxanshi ertxel unda daabrunos reportshi, 60 = 1 hour, 30 = 30 min, 15 = 15 min
+                "DatePeriodControl$dtEndCtrl": "11/25/2026",
+                "DatePeriodControl$cboTimeType": "1"
+            }
         },
         "mestiachala_2":{
             "url": (
@@ -210,6 +290,12 @@ urls = {
                 "?s=550&o=92&g=4"
             ),
             "id": "gvBalance"
+            ,"params": {
+                "DatePeriodControl$dtStartCtrl": "11/13/2026",
+                "cboAverage": "60", # ramdenxanshi ertxel unda daabrunos reportshi, 60 = 1 hour, 30 = 30 min, 15 = 15 min
+                "DatePeriodControl$dtEndCtrl": "11/25/2026",
+                "DatePeriodControl$cboTimeType": "1"
+            }
         },
         "wind_farm":{
             "url": (
@@ -217,6 +303,12 @@ urls = {
                 "?s=550&o=77&g=4"
             ),
             "id": "gvBalance"
+            ,"params": {
+                "DatePeriodControl$dtStartCtrl": "11/13/2026",
+                "cboAverage": "60", # ramdenxanshi ertxel unda daabrunos reportshi, 60 = 1 hour, 30 = 30 min, 15 = 15 min
+                "DatePeriodControl$dtEndCtrl": "11/25/2026",
+                "DatePeriodControl$cboTimeType": "1"
+            }
         }
     }
 
@@ -231,10 +323,12 @@ if __name__ == "__main__":
     mestiachala_2_table = []
     wind_farm_table = []
 
-    for hesi in urls:
-        r = session.get(urls[hesi]["url"], timeout=60)
+    for hesi, cfg in urls.items():
+        r = fetch_report(session, cfg)
+        # print(r.text)
+        table = parse_table(r.text, cfg["id"])
         r.raise_for_status()
-        table = parse_table(r.text, urls[hesi]["id"])
+
         if hesi == "akhmeta":
             akhmeta_table = table
         elif hesi == "debeda":
@@ -248,15 +342,16 @@ if __name__ == "__main__":
         elif hesi == "wind_farm":
             wind_farm_table = table
     
-    
+    print("akhmeta_table:", akhmeta_table, "last", take_last_period(akhmeta_table))
 
-    print ("list_table:", debeda_table)
+    # print ("list_table:", akhmeta_table)
 # from with AI
     tables = {}
     for hesi, cfg in urls.items():
-        r = session.get(cfg["url"], timeout=60)
-        r.raise_for_status()
+        r = fetch_report(session, cfg)
+        # print(r.text)
         raw = parse_table(r.text, cfg["id"])
+        r.raise_for_status()
         tables[hesi] = [[to_num(c) for c in row] for row in raw]
 
     # # your modifications, per station, e.g.:
@@ -321,3 +416,8 @@ if __name__ == "__main__":
 # "11:30 PM": 1410,
 # "12:00 AM": 0
 # }
+
+# DatePeriodControl$cboTimeType 
+# day: 0, aprioritetebs DatePeriodControl$dtStartCtrl
+# period: 1, 
+# month: 2
