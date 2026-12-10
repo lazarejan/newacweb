@@ -2,8 +2,9 @@ import os
 from datetime import date, datetime
 from flask import Flask, Response, request
 from dotenv import load_dotenv
-from scrape import fetch_report, login, parse_table, to_num, build_page, urls, take_last_period, take_long_period_sum
+from scrape import fetch_report, login, parse_table, to_num, build_page, urls, take_last_period, take_long_period_sum, TBILISI_TZ
 from datetime import datetime, timedelta
+
 
 app = Flask(__name__)
 
@@ -16,8 +17,8 @@ def index():
     load_dotenv()
     session = login(os.environ.get("USER"), os.environ.get("PASS"))
 
-    start_iso = request.args.get("start", (datetime.now()).strftime("%Y-%m-%d"))
-    end_iso = request.args.get("end", (datetime.now()).strftime("%Y-%m-%d"))
+    start_iso = request.args.get("start", (datetime.now(TBILISI_TZ)).strftime("%Y-%m-%d"))
+    end_iso = request.args.get("end", (datetime.now(TBILISI_TZ)).strftime("%Y-%m-%d"))
     time_type = request.args.get("time_type", "0")
     average = request.args.get("average", "30")
 
@@ -100,7 +101,7 @@ def basic():
     load_dotenv()
     session = login(os.environ.get("USER"), os.environ.get("PASS"))
 
-    today_site = datetime.now().strftime("%m/%d/%Y")
+    today_site = datetime.now(TBILISI_TZ).strftime("%m/%d/%Y")
     yesterday_site = date.today() - timedelta(days=1)
     average = request.args.get("average", "30")   # user-selectable; 30/60/1440/43200 minutes
 

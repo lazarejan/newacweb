@@ -7,6 +7,9 @@ import requests
 from bs4 import BeautifulSoup
 from pprint import pprint
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+TBILISI_TZ = ZoneInfo("Asia/Tbilisi")
 
 def to_num(s):
     s = s.strip().replace(",", "")
@@ -225,7 +228,7 @@ def parse_table(html: str, id: str, is_today: bool = False) -> list[list[str]]:
         if row[1] == '':
             list_table.append(row)
             break
-        if is_today and datetime.now() < parse_row_dt(row[0]): # es imushavebs mxolod grup 1is 4 reportebze
+        if is_today and datetime.now(TBILISI_TZ) < parse_row_dt(row[0]): # es imushavebs mxolod grup 1is 4 reportebze
             last_total_row = [x.get_text(strip=True) for x in main_table[-1].find_all("td")]
             list_table.append(last_total_row)
             break
