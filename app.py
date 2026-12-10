@@ -104,7 +104,7 @@ def basic():
 
     rows_html = []
     for name, cfg in urls.items():
-        merged_cfg = {**cfg, "params": {**cfg.get("params", {}), **basic_params}}
+        merged_cfg = {**cfg, "params": basic_params}
         r = fetch_report(session, merged_cfg)
         r.raise_for_status()
         raw = parse_table(r.text, merged_cfg["id"])

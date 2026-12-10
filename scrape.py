@@ -1,6 +1,11 @@
 # from with AI
 from html import escape
 from flask.cli import load_dotenv
+import os
+import requests
+from bs4 import BeautifulSoup
+from pprint import pprint
+from datetime import datetime
 
 def to_num(s):
     s = s.strip().replace(",", "")
@@ -81,9 +86,6 @@ Credentials are read from environment variables so they are not hardcoded:
     set ACWEB_USER=...   set ACWEB_PASS=...      (Windows)
     export ACWEB_USER=... ACWEB_PASS=...         (Linux/Mac)
 """
-import os
-import requests
-from bs4 import BeautifulSoup
 
 BASE = "https://acweb.gse.com.ge/acweb"
 LOGIN_URL = f"{BASE}/Login.aspx"
@@ -205,6 +207,7 @@ def parse_table(html: str, id: str) -> list[list[str]]:
             continue  # skip header row
         row = [x.get_text(strip=True) for x in tr.find_all("td")]
         if row[2] == '': # es imushavebs mxolod grup 1is 4 reportebze
+        
             last_total_row = [x.get_text(strip=True) for x in main_table.find_all("tr", recursive=False)[-1].find_all("td")]
             list_table.append(last_total_row)
             break
@@ -265,10 +268,10 @@ urls = {
             ),
             "id": "gvBalance"
             ,"params": {
-                "DatePeriodControl$dtStartCtrl": "11/13/2026",
-                "cboAverage": "60", # ramdenxanshi ertxel unda daabrunos reportshi, 60 = 1 hour, 30 = 30 min, 15 = 15 min
-                "DatePeriodControl$dtEndCtrl": "11/25/2026",
-                "DatePeriodControl$cboTimeType": "1"
+                "DatePeriodControl$dtStartCtrl": "12/10/2026",
+                "cboAverage": "30", # ramdenxanshi ertxel unda daabrunos reportshi, 60 = 1 hour, 30 = 30 min, 15 = 15 min
+                "DatePeriodControl$dtEndCtrl": "12/10/2026",
+                "DatePeriodControl$cboTimeType": "0"
             }
         },
         "mestiachala_1":{
@@ -291,10 +294,10 @@ urls = {
             ),
             "id": "gvBalance"
             ,"params": {
-                "DatePeriodControl$dtStartCtrl": "11/13/2026",
-                "cboAverage": "60", # ramdenxanshi ertxel unda daabrunos reportshi, 60 = 1 hour, 30 = 30 min, 15 = 15 min
-                "DatePeriodControl$dtEndCtrl": "11/25/2026",
-                "DatePeriodControl$cboTimeType": "1"
+                "DatePeriodControl$dtStartCtrl": "12/10/2026",
+                "cboAverage": "30", # ramdenxanshi ertxel unda daabrunos reportshi, 60 = 1 hour, 30 = 30 min, 15 = 15 min
+                "DatePeriodControl$dtEndCtrl": "12/10/2026",
+                "DatePeriodControl$cboTimeType": "0"
             }
         },
         "wind_farm":{
@@ -323,46 +326,21 @@ if __name__ == "__main__":
     mestiachala_2_table = []
     wind_farm_table = []
 
-    for hesi, cfg in urls.items():
-        r = fetch_report(session, cfg)
-        # print(r.text)
-        table = parse_table(r.text, cfg["id"])
-        r.raise_for_status()
-
-        if hesi == "akhmeta":
-            akhmeta_table = table
-        elif hesi == "debeda":
-            debeda_table = table
-        elif hesi == "kasleti_2":
-            kasleti_2_table = table
-        elif hesi == "mestiachala_1":
-            mestiachala_1_table = table
-        elif hesi == "mestiachala_2":
-            mestiachala_2_table = table
-        elif hesi == "wind_farm":
-            wind_farm_table = table
-    
-    print("akhmeta_table:", akhmeta_table, "last", take_last_period(akhmeta_table))
-
-    # print ("list_table:", akhmeta_table)
-# from with AI
     tables = {}
-    for hesi, cfg in urls.items():
-        r = fetch_report(session, cfg)
-        # print(r.text)
-        raw = parse_table(r.text, cfg["id"])
+    for name, cfg in urls.items():
+        merged_cfg = {**cfg, "params": {**cfg.get("params", {})}}
+        r = fetch_report(session, merged_cfg)
         r.raise_for_status()
-        tables[hesi] = [[to_num(c) for c in row] for row in raw]
+        raw = parse_table(r.text, merged_cfg["id"])
+        tables[name] = [[to_num(c) for c in row] for row in raw]
 
-    # # your modifications, per station, e.g.:
-    # for name, rows in tables.items():
-    #     for row in rows[:-1]:
-    #         if isinstance(row[2], float):
-    #             row[2] *= 1.05
-    #     rows[-1][2] = sum(r[2] for r in rows[:-1] if isinstance(r[2], float))
+        
+    pprint(tables["kasleti_2"])
+    pprint(tables["mestiachala_2"])
 
-    with open("index.html", "w", encoding="utf-8") as f:
-        f.write(build_page(tables))
+    ## this code generates index.html for webpage
+    # with open("index.html", "w", encoding="utf-8") as f:
+    #     f.write(build_page(tables))
 # to with AI
 
 
