@@ -198,17 +198,19 @@ def fetch_report(session: requests.Session, cfg: dict) -> requests.Response:
 
 def parse_row_dt(raw_str: str) -> datetime:
     raw_str = raw_str.strip()
-    
-    # Formats that already include a date (defaults time to 00:00:00 if omitted)
+
+    # Formats that already include a date
     for fmt in ("%m/%d/%Y %I:%M %p", "%m/%d/%Y"):
         try:
-            return datetime.strptime(raw_str, fmt)
+            dt = datetime.strptime(raw_str, fmt)
+            return dt.replace(tzinfo=TBILISI_TZ)
         except ValueError:
             continue
 
-    # Format with time only: '1:00 AM' (attaches today's date)
+    # Format with time only: '1:00 AM' (attaches today's date in Tbilisi)
     t = datetime.strptime(raw_str, "%I:%M %p").time()
-    return datetime.combine(datetime.today(), t)
+    today_tbilisi = datetime.now(TBILISI_TZ).date()
+    return datetime.combine(today_tbilisi, t, tzinfo=TBILISI_TZ)
 
 
 def parse_table(html: str, id: str, is_today: bool = False) -> list[list[str]]:
