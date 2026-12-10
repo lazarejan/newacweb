@@ -1,11 +1,12 @@
 # from with AI
 from html import escape
+from operator import truediv
 from flask.cli import load_dotenv
 import os
 import requests
 from bs4 import BeautifulSoup
 from pprint import pprint
-from datetime import datetime
+from datetime import date, datetime
 
 def to_num(s):
     s = s.strip().replace(",", "")
@@ -192,7 +193,22 @@ def fetch_report(session: requests.Session, cfg: dict) -> requests.Response:
 
     return r
 
-def parse_table(html: str, id: str) -> list[list[str]]:
+def parse_row_dt(raw_str: str) -> datetime:
+    raw_str = raw_str.strip()
+    
+    # Formats that already include a date (defaults time to 00:00:00 if omitted)
+    for fmt in ("%m/%d/%Y %I:%M %p", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(raw_str, fmt)
+        except ValueError:
+            continue
+
+    # Format with time only: '1:00 AM' (attaches today's date)
+    t = datetime.strptime(raw_str, "%I:%M %p").time()
+    return datetime.combine(datetime.today(), t)
+
+
+def parse_table(html: str, id: str, is_today: bool = False) -> list[list[str]]:
     """Parse the main table from the report page."""
     soup = BeautifulSoup(html, "html.parser")
 
@@ -200,28 +216,29 @@ def parse_table(html: str, id: str) -> list[list[str]]:
 
     if not main_table:
         raise ValueError("Main table not found in HTML")
-
+    main_table = main_table.find_all("tr", recursive=False)
     list_table = []
-    for i, tr in enumerate(main_table.find_all("tr", recursive=False)):
+    for i, tr in enumerate(main_table):
         if i == 0:
             continue  # skip header row
         row = [x.get_text(strip=True) for x in tr.find_all("td")]
-        if row[2] == '': # es imushavebs mxolod grup 1is 4 reportebze
-        
-            last_total_row = [x.get_text(strip=True) for x in main_table.find_all("tr", recursive=False)[-1].find_all("td")]
+        if row[1] == '':
+            list_table.append(row)
+            break
+        if is_today and datetime.now() < parse_row_dt(row[0]): # es imushavebs mxolod grup 1is 4 reportebze
+            last_total_row = [x.get_text(strip=True) for x in main_table[-1].find_all("td")]
             list_table.append(last_total_row)
             break
         list_table.append(row)
-    
     return list_table
 
-def take_last_period(table: list[list[str]]) -> list[str]:
+def take_last_period(table: list[list[str]]) -> float:
     """in last hours, minutes (hour, 30 minute) generated in megawatts"""
-    return table[-2][2] if table else []
+    return table[-2][2] if table else 0.0
 
 def take_long_period_sum(table: list[list[str]]) -> float:
     """total generated in long period (day, month, period) in gigawatts"""
-    return table[-1][2] / 1000 if table else 0.0
+    return table[-1][2] / 1000 if table else 1.0
 
 def html_table(html: str, id: str) -> str:
     """Return the HTML of the main table from the report page."""
@@ -240,7 +257,7 @@ urls = {
             ),
             "id": "gvBalance",
             "params": {
-                "DatePeriodControl$dtStartCtrl": "11/25/2026",
+                "DatePeriodControl$dtStartCtrl": "12/10/2026",
                 "cboAverage": "60", # ramdenxanshi ertxel unda daabrunos reportshi, 60 = 1 hour, 30 = 30 min, 15 = 15 min
                 "DatePeriodControl$dtEndCtrl": "11/25/2026",
                 "DatePeriodControl$cboTimeType": "0"
@@ -331,9 +348,8 @@ if __name__ == "__main__":
         merged_cfg = {**cfg, "params": {**cfg.get("params", {})}}
         r = fetch_report(session, merged_cfg)
         r.raise_for_status()
-        raw = parse_table(r.text, merged_cfg["id"])
+        raw = parse_table(r.text, merged_cfg["id"], datetime.today().date() == datetime.strptime(cfg["params"]["DatePeriodControl$dtStartCtrl"], "%m/%d/%Y").date())
         tables[name] = [[to_num(c) for c in row] for row in raw]
-
         
     pprint(tables["kasleti_2"])
     pprint(tables["mestiachala_2"])
