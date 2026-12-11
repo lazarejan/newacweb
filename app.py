@@ -38,7 +38,7 @@ def index():
         merged_cfg = {**cfg, "params": {**cfg.get("params", {}), **user_params}}
         r = fetch_report(session, merged_cfg)
         r.raise_for_status()
-        raw = parse_table(r.text, merged_cfg["id"], end_iso == datetime.today(TBILISI_TZ).strftime("%Y-%m-%d"))
+        raw = parse_table(r.text, merged_cfg["id"], end_iso == datetime.now(TBILISI_TZ).strftime("%Y-%m-%d"))
         tables[name] = [[to_num(c) for c in row] for row in raw]
 
     end_visible = time_type == "1"
@@ -102,7 +102,7 @@ def basic():
     session = login(os.environ.get("USER"), os.environ.get("PASS"))
 
     today_site = datetime.now(TBILISI_TZ).strftime("%m/%d/%Y")
-    yesterday_site = date.today() - timedelta(days=1)
+    # yesterday_site = date.today() - timedelta(days=1)
     average = request.args.get("average", "30")   # user-selectable; 30/60/1440/43200 minutes
 
     basic_params = {
