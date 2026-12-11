@@ -353,7 +353,7 @@ if __name__ == "__main__":
         merged_cfg = {**cfg, "params": {**cfg.get("params", {})}}
         r = fetch_report(session, merged_cfg)
         r.raise_for_status()
-        raw = parse_table(r.text, merged_cfg["id"], datetime.today().date() == datetime.strptime(cfg["params"]["DatePeriodControl$dtStartCtrl"], "%m/%d/%Y").date())
+        raw = parse_table(r.text, merged_cfg["id"], datetime.today(TBILISI_TZ).date() == datetime.strptime(cfg["params"]["DatePeriodControl$dtStartCtrl"], "%m/%d/%Y").date())
         tables[name] = [[to_num(c) for c in row] for row in raw]
         
     pprint(tables["kasleti_2"])

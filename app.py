@@ -38,7 +38,7 @@ def index():
         merged_cfg = {**cfg, "params": {**cfg.get("params", {}), **user_params}}
         r = fetch_report(session, merged_cfg)
         r.raise_for_status()
-        raw = parse_table(r.text, merged_cfg["id"], end_iso == datetime.today().strftime("%Y-%m-%d"))
+        raw = parse_table(r.text, merged_cfg["id"], end_iso == datetime.today(TBILISI_TZ).strftime("%Y-%m-%d"))
         tables[name] = [[to_num(c) for c in row] for row in raw]
 
     end_visible = time_type == "1"
