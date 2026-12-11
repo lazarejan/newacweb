@@ -1,9 +1,8 @@
 import os
-from datetime import date, datetime
 from flask import Flask, Response, request
 from dotenv import load_dotenv
 from scrape import fetch_report, login, parse_table, to_num, build_page, urls, take_last_period, take_long_period_sum, TBILISI_TZ
-from datetime import datetime, timedelta
+from datetime import datetime
 
 
 app = Flask(__name__)

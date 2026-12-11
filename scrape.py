@@ -1,12 +1,11 @@
 # from with AI
 from html import escape
-from operator import truediv
 from flask.cli import load_dotenv
 import os
 import requests
 from bs4 import BeautifulSoup
 from pprint import pprint
-from datetime import date, datetime
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 TBILISI_TZ = ZoneInfo("Asia/Tbilisi")
