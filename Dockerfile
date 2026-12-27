@@ -9,4 +9,4 @@ RUN pip install --no-cache-dir pytest httpx
 RUN python -m pytest
 
 FROM base AS production
-CMD ["gunicorn", "-w", "4", "-b", "127.0.0.1:5000"]
+CMD ["gunicorn", "-w", "4", "-b", "0.0.0.0:5000", "app:app"]
