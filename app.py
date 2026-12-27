@@ -14,7 +14,7 @@ def to_site_date(iso_date: str) -> str:
 @app.route("/")
 def index():
     load_dotenv()
-    session = login(os.environ.get("USER"), os.environ.get("PASS"))
+    session = login(os.environ.get("APP_USER"), os.environ.get("APP_PASS"))
 
     start_iso = request.args.get("start", (datetime.now(TBILISI_TZ)).strftime("%Y-%m-%d"))
     end_iso = request.args.get("end", (datetime.now(TBILISI_TZ)).strftime("%Y-%m-%d"))

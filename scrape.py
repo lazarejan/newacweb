@@ -339,7 +339,7 @@ urls = {
 if __name__ == "__main__":
     # The report URL from your HAR (change dates / station params as needed)
     load_dotenv()
-    session = login(os.environ.get("USER"), os.environ.get("PASS"))
+    session = login(os.environ.get("APP_USER"), os.environ.get("APP_PASS"))
     akhmeta_table = []
     debeda_table = []
     kasleti_2_table = []
